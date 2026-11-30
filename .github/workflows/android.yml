@@ -29,7 +29,14 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
 
       - name: Build with gradle
-        run: ./gradlew clean assemble
+        run: |
+          set -o pipefail
+          if ! ./gradlew clean assemble 2>&1 | tee build.log; then
+            grep -E "^e: |What went wrong|^> |error:|FAILURE" build.log | head -40 | while IFS= read -r line; do
+              echo "::error title=Gradle::$line"
+            done
+            exit 1
+          fi
 
       - name: Upload debug apks
         uses: actions/upload-artifact@v5
