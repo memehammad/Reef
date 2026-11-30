@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -62,3 +64,19 @@ jobs:
         with:
           name: app-release
           path: Reef/build/outputs/apk/release
+
+      - name: Publish GitHub release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.RELEASE_KEYSTORE_FILE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BASE=$(grep -oP 'baseVersionName = "\K[^"]+' Reef/build.gradle.kts)
+          VERSION="$BASE-fork.$GITHUB_RUN_NUMBER"
+          APK=$(ls Reef/build/outputs/apk/release/*.apk | head -1)
+          cp "$APK" "Reef-$VERSION.apk"
+          gh release create "v$VERSION" "Reef-$VERSION.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Reef $VERSION" \
+            --notes "Automated build of $GITHUB_SHA." \
+            --latest

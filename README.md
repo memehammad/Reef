@@ -9,6 +9,13 @@
 
 </div>
 
+> **This fork (memehammad/Reef)** adds a configurable max unlock time for Mindful Launch and a
+> status-bar countdown while an app is unlocked. Builds are signed with the fork's own key, so
+> uninstall the upstream Reef first.
+>
+> [Get this fork on Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/memehammad/Reef)
+> · [Releases](https://github.com/memehammad/Reef/releases)
+
 <div align="center">
   <a href="https://apt.izzysoft.de/packages/dev.pranav.reef">
     <img alt="Get it on IzzyOnDroid" height="80" src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png" />

@@ -14,8 +14,12 @@ android {
         applicationId = "dev.pranav.reef"
         minSdk = 26
         targetSdk = 37
-        versionCode = 430
-        versionName = "4.3.0"
+        // CI builds get a unique version so Obtainium and Android see each build as an update.
+        val baseVersionCode = 430
+        val baseVersionName = "4.3.0"
+        val ciBuild = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = if (ciBuild != null) baseVersionCode * 10000 + ciBuild else baseVersionCode
+        versionName = if (ciBuild != null) "$baseVersionName-fork.$ciBuild" else baseVersionName
     }
 
     viewBinding.enable = true
