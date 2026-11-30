@@ -51,6 +51,20 @@ object MindfulLaunchManager {
         }
     }
 
+    fun getMaxUnlockMinutes(pkg: String? = null): Int {
+        val defaultMax = prefs.getInt(
+            "mindful_launch_max_unlock_minutes",
+            MindfulUnlockPolicy.DEFAULT_MAX_MINUTES
+        )
+        val appKey = pkg?.let(::maxUnlockKey)
+        val value = if (appKey != null && prefs.contains(appKey)) {
+            prefs.getInt(appKey, defaultMax)
+        } else {
+            defaultMax
+        }
+        return MindfulUnlockPolicy.coerceMax(value)
+    }
+
     fun hasAppOverrides(pkg: String): Boolean {
         return prefs.contains(durationKey(pkg))
     }
@@ -60,13 +74,15 @@ object MindfulLaunchManager {
         durationSeconds: Int,
         warningMessage: String,
         limitEnabled: Boolean,
-        limitCount: Int
+        limitCount: Int,
+        maxUnlockMinutes: Int
     ) {
         prefs.edit {
             putInt(durationKey(pkg), durationSeconds.coerceIn(5, 300))
             putString(warningMessageKey(pkg), warningMessage)
             putBoolean(limitEnabledKey(pkg), limitEnabled)
             putInt(limitCountKey(pkg), limitCount.coerceIn(1, 100))
+            putInt(maxUnlockKey(pkg), MindfulUnlockPolicy.coerceMax(maxUnlockMinutes))
         }
     }
 
@@ -76,6 +92,7 @@ object MindfulLaunchManager {
             remove(warningMessageKey(pkg))
             remove(limitEnabledKey(pkg))
             remove(limitCountKey(pkg))
+            remove(maxUnlockKey(pkg))
         }
     }
 
@@ -115,18 +132,37 @@ object MindfulLaunchManager {
         return getDailyLaunchCount(pkg) >= getLimitCount(pkg)
     }
 
-    fun isCurrentlyUnlocked(pkg: String): Boolean {
-        val unlockedUntil = prefs.getLong("mindful_launch_unlocked_until_$pkg", 0L)
-        return System.currentTimeMillis() < unlockedUntil
+    fun getUnlockedUntil(pkg: String): Long {
+        return prefs.getLong(unlockedUntilKey(pkg), 0L)
     }
 
-    fun unlockApp(pkg: String, durationMinutes: Int) {
-        val unlockedUntil = System.currentTimeMillis() + durationMinutes * 60 * 1000L
+    fun isCurrentlyUnlocked(pkg: String): Boolean {
+        val now = System.currentTimeMillis()
+        val unlockedUntil = getUnlockedUntil(pkg)
+        if (now >= unlockedUntil) return false
+        // Guard against unlocks stored before the max existed, or a lowered max.
+        val maxMillis = getMaxUnlockMinutes(pkg) * 60_000L
+        return unlockedUntil - now <= maxMillis
+    }
+
+    /** Unlocks [pkg] for at most the configured max. Returns the unlock end time. */
+    fun unlockApp(pkg: String, durationMinutes: Int): Long {
+        val minutes = MindfulUnlockPolicy.clampMinutes(durationMinutes, getMaxUnlockMinutes(pkg))
+        val unlockedUntil = System.currentTimeMillis() + minutes * 60_000L
         prefs.edit {
-            putLong("mindful_launch_unlocked_until_$pkg", unlockedUntil)
+            putLong(unlockedUntilKey(pkg), unlockedUntil)
         }
         incrementDailyLaunchCount(pkg)
+        return unlockedUntil
     }
+
+    fun lockApp(pkg: String) {
+        prefs.edit { remove(unlockedUntilKey(pkg)) }
+    }
+
+    private fun unlockedUntilKey(pkg: String) = "mindful_launch_unlocked_until_$pkg"
+
+    private fun maxUnlockKey(pkg: String) = "mindful_launch_max_unlock_$pkg"
 
     private fun durationKey(pkg: String) = "mindful_launch_duration_$pkg"
 

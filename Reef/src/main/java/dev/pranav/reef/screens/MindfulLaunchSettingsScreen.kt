@@ -83,6 +83,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.pranav.reef.R
 import dev.pranav.reef.util.MindfulLaunchManager
+import dev.pranav.reef.util.MindfulUnlockPolicy
 import dev.pranav.reef.util.append
 import dev.pranav.reef.util.prefs
 import kotlinx.coroutines.Dispatchers
@@ -103,6 +104,9 @@ fun MindfulLaunchScreen(
     var warningMessage by remember { mutableStateOf(MindfulLaunchManager.getWarningMessage()) }
     var limitEnabled by remember { mutableStateOf(MindfulLaunchManager.isLimitEnabled()) }
     var limitCount by remember { mutableIntStateOf(MindfulLaunchManager.getLimitCount()) }
+    var maxUnlockMinutes by remember {
+        mutableIntStateOf(MindfulLaunchManager.getMaxUnlockMinutes())
+    }
     val selectedAppsCount = remember { MindfulLaunchManager.getMindfulApps().size }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -190,7 +194,7 @@ fun MindfulLaunchScreen(
 
                 // Selected Apps Row
                 item {
-                    SettingsCard(index = 0, listSize = 2) {
+                    SettingsCard(index = 0, listSize = 3) {
                         ListItem(
                             modifier = Modifier
                                 .clickable { onNavigateToApps() }
@@ -230,7 +234,7 @@ fun MindfulLaunchScreen(
 
                 // Countdown Duration Picker
                 item {
-                    SettingsCard(index = 1, listSize = 2) {
+                    SettingsCard(index = 1, listSize = 3) {
                         NumberSettingItem(
                             label = stringResource(R.string.mindful_launch_duration),
                             value = duration,
@@ -239,6 +243,22 @@ fun MindfulLaunchScreen(
                             onValueChange = {
                                 duration = it
                                 prefs.edit { putInt("mindful_launch_duration", it) }
+                            }
+                        )
+                    }
+                }
+
+                // Max Unlock Duration
+                item {
+                    SettingsCard(index = 2, listSize = 3) {
+                        NumberSettingItem(
+                            label = stringResource(R.string.mindful_launch_max_unlock),
+                            value = maxUnlockMinutes,
+                            range = MindfulUnlockPolicy.MIN_MAX_MINUTES..MindfulUnlockPolicy.MAX_MAX_MINUTES,
+                            suffix = "min",
+                            onValueChange = {
+                                maxUnlockMinutes = it
+                                prefs.edit { putInt("mindful_launch_max_unlock_minutes", it) }
                             }
                         )
                     }
@@ -791,6 +811,9 @@ private fun MindfulLaunchAppOverrideDialog(
     var limitCount by remember(packageName) {
         mutableIntStateOf(MindfulLaunchManager.getLimitCount(packageName))
     }
+    var maxUnlockMinutes by remember(packageName) {
+        mutableIntStateOf(MindfulLaunchManager.getMaxUnlockMinutes(packageName))
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -882,6 +905,22 @@ private fun MindfulLaunchAppOverrideDialog(
                             steps = 98
                         )
                     }
+                    Text(
+                        text = stringResource(
+                            R.string.mindful_launch_max_unlock_summary,
+                            maxUnlockMinutes
+                        ),
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Slider(
+                        value = maxUnlockMinutes.toFloat(),
+                        onValueChange = {
+                            maxUnlockMinutes = MindfulUnlockPolicy.coerceMax(it.roundToInt())
+                        },
+                        valueRange = MindfulUnlockPolicy.MIN_MAX_MINUTES.toFloat()..
+                                MindfulUnlockPolicy.MAX_MAX_MINUTES.toFloat(),
+                        steps = MindfulUnlockPolicy.MAX_MAX_MINUTES - MindfulUnlockPolicy.MIN_MAX_MINUTES - 1
+                    )
                 }
             }
         },
@@ -896,7 +935,8 @@ private fun MindfulLaunchAppOverrideDialog(
                             durationSeconds = durationSeconds,
                             warningMessage = warningMessage,
                             limitEnabled = limitEnabled,
-                            limitCount = limitCount
+                            limitCount = limitCount,
+                            maxUnlockMinutes = maxUnlockMinutes
                         )
                     }
                     onDismiss()

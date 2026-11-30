@@ -7,6 +7,7 @@ const val FOCUS_MODE_CHANNEL_ID = "focus_mode"
 const val REMINDER_CHANNEL_ID = "reminders"
 const val ROUTINE_CHANNEL_ID = "routine_notification_id"
 const val ROUTINE_STATUS_CHANNEL_ID = "routine_status"
+const val MINDFUL_UNLOCK_CHANNEL_ID = "mindful_unlock"
 lateinit var prefs: SharedPreferences
 
 val isPrefsInitialized: Boolean

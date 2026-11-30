@@ -80,7 +80,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.createBitmap
 import dev.pranav.reef.ui.ReefTheme
 import dev.pranav.reef.util.MindfulLaunchManager
+import dev.pranav.reef.util.MindfulUnlockNotifier
+import dev.pranav.reef.util.MindfulUnlockPolicy
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 
 @SuppressLint("CustomSplashScreen")
@@ -162,8 +165,15 @@ fun MindfulLaunchScreen(
 
     var secondsLeft by remember { mutableIntStateOf(totalCountdownSeconds) }
 
-    var selectedMinutes by remember { mutableIntStateOf(10) }
-    val quickOptions = listOf(5, 10, 15, 30, 45, 60)
+    val maxUnlockMinutes = remember(targetPackage) {
+        MindfulLaunchManager.getMaxUnlockMinutes(targetPackage)
+    }
+    var selectedMinutes by remember {
+        mutableIntStateOf(MindfulUnlockPolicy.defaultSelection(maxUnlockMinutes))
+    }
+    val quickOptions = remember(maxUnlockMinutes) {
+        MindfulUnlockPolicy.quickOptions(maxUnlockMinutes)
+    }
 
     val sendHome = {
         val homeIntent = Intent(Intent.ACTION_MAIN).apply {
@@ -450,11 +460,23 @@ fun MindfulLaunchScreen(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
-                                Slider(
-                                    value = selectedMinutes.toFloat(),
-                                    onValueChange = { selectedMinutes = it.toInt() },
-                                    valueRange = 1f..120f,
-                                    steps = 119
+                                if (maxUnlockMinutes > 1) {
+                                    Slider(
+                                        value = selectedMinutes.toFloat(),
+                                        onValueChange = {
+                                            selectedMinutes = MindfulUnlockPolicy.clampMinutes(
+                                                it.roundToInt(),
+                                                maxUnlockMinutes
+                                            )
+                                        },
+                                        valueRange = 1f..maxUnlockMinutes.toFloat(),
+                                        steps = (maxUnlockMinutes - 2).coerceAtLeast(0)
+                                    )
+                                }
+                                Text(
+                                    text = "Maximum: $maxUnlockMinutes min",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -504,7 +526,11 @@ fun MindfulLaunchScreen(
                     else -> {
                         Button(
                             onClick = {
-                                MindfulLaunchManager.unlockApp(targetPackage, selectedMinutes)
+                                val unlockedUntil = MindfulLaunchManager.unlockApp(
+                                    targetPackage,
+                                    selectedMinutes
+                                )
+                                MindfulUnlockNotifier.show(context, targetPackage, unlockedUntil)
                                 val launchIntent =
                                     packageManager.getLaunchIntentForPackage(targetPackage)
 

@@ -27,6 +27,7 @@ import dev.pranav.reef.util.BLOCKER_CHANNEL_ID
 import dev.pranav.reef.util.FocusStats
 import dev.pranav.reef.util.MindfulLaunchManager
 import dev.pranav.reef.util.MindfulLaunchTargetEvaluator
+import dev.pranav.reef.util.MindfulUnlockNotifier
 import dev.pranav.reef.util.NotificationHelper
 import dev.pranav.reef.util.NotificationHelper.BLOCKER_GROUP_KEY
 import dev.pranav.reef.util.NotificationHelper.createNotificationChannel
@@ -51,6 +52,20 @@ class BlockerService : AccessibilityService() {
     private var lastAppCheckAtMs = 0L
     private var foregroundPackage: String? = null
     private var enforcedForegroundPackage: String? = null
+    private var foregroundClassName: String? = null
+
+    // Re-checks the foreground app the moment a Mindful Launch unlock runs out,
+    // so the session ends on time even if the user doesn't switch screens.
+    private val mindfulExpiryRunnable = Runnable {
+        val pkg = foregroundPackage ?: return@Runnable
+        if (keyguardManager?.isKeyguardLocked == true) return@Runnable
+        val targetPkg = MindfulLaunchTargetEvaluator.getTargetPackage(pkg, foregroundClassName)
+        if (!MindfulLaunchManager.isEnabled() || !MindfulLaunchManager.isMindfulApp(targetPkg)) {
+            return@Runnable
+        }
+        enforcedForegroundPackage = null
+        handleAppBlockCheck(pkg, foregroundClassName)
+    }
 
     private var activeBrowserPackage: String? = null
     private var activeBrowserConfig: BrowserConfig? = null
@@ -190,6 +205,7 @@ class BlockerService : AccessibilityService() {
                 foregroundPackage = pkg
                 enforcedForegroundPackage = null
             }
+            foregroundClassName = event.className?.toString()
 
             if (!browserPackages.contains(pkg)) {
                 WebsiteUsageTracker.stopTracking()
@@ -425,7 +441,10 @@ class BlockerService : AccessibilityService() {
         val targetPkg = MindfulLaunchTargetEvaluator.getTargetPackage(pkg, className)
 
         if (MindfulLaunchManager.isEnabled() && MindfulLaunchManager.isMindfulApp(targetPkg)) {
-            if (!MindfulLaunchManager.isCurrentlyUnlocked(targetPkg)) {
+            if (MindfulLaunchManager.isCurrentlyUnlocked(targetPkg)) {
+                scheduleMindfulExpiry(targetPkg)
+            } else {
+                MindfulUnlockNotifier.cancel(this, targetPkg)
                 enforcedForegroundPackage = pkg
                 val intent = Intent(this, MindfulLaunchActivity::class.java).apply {
                     putExtra("target_package", targetPkg)
@@ -441,6 +460,14 @@ class BlockerService : AccessibilityService() {
             enforcedForegroundPackage = pkg
             performGlobalAction(GLOBAL_ACTION_HOME)
             showBlockedNotification(targetPkg, blockReason)
+        }
+    }
+
+    private fun scheduleMindfulExpiry(targetPkg: String) {
+        handler.removeCallbacks(mindfulExpiryRunnable)
+        val delay = MindfulLaunchManager.getUnlockedUntil(targetPkg) - System.currentTimeMillis()
+        if (delay > 0) {
+            handler.postDelayed(mindfulExpiryRunnable, delay + MINDFUL_EXPIRY_GRACE_MS)
         }
     }
 
@@ -543,7 +570,9 @@ class BlockerService : AccessibilityService() {
         }
         handler.removeCallbacks(websiteLimitPollRunnable)
         handler.removeCallbacks(routinePollRunnable)
+        handler.removeCallbacks(mindfulExpiryRunnable)
         foregroundPackage = null
+        foregroundClassName = null
         enforcedForegroundPackage = null
         activeBrowserPackage = null
         activeBrowserConfig = null
@@ -553,6 +582,7 @@ class BlockerService : AccessibilityService() {
     companion object {
         private const val ROUTINE_POLL_INTERVAL_MS = 30_000L
         private const val APP_CHECK_DEBOUNCE_MS = 500L
+        private const val MINDFUL_EXPIRY_GRACE_MS = 250L
 
         @Volatile
         var isBound: Boolean = false

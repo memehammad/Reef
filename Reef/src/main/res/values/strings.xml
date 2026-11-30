@@ -454,6 +454,12 @@
     <string name="mindful_launch_app_settings">Mindful settings for %1$s</string>
     <string name="mindful_launch_app_settings_description">Override the global delay and launch limit for this app.</string>
     <string name="mindful_launch_delay_seconds">Delay: %1$d seconds</string>
+    <string name="mindful_launch_max_unlock">Max Unlock Duration</string>
+    <string name="mindful_launch_max_unlock_summary">Max unlock: %1$d min</string>
+    <string name="mindful_unlock_channel_name">Mindful Launch unlock timer</string>
+    <string name="mindful_unlock_channel_description">Shows how long an app unlocked via Mindful Launch stays open</string>
+    <string name="mindful_unlock_notification_title">%1$s unlocked</string>
+    <string name="mindful_unlock_notification_text">Locks again at %1$s</string>
     <string name="use_global_settings">Use global settings</string>
     <string name="enable_launch_limit">Limit Daily Launches</string>
     <string name="launch_limit_count">Daily Launch Limit Count</string>
