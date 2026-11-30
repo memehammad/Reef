@@ -25,8 +25,21 @@ android {
         compose = true
     }
 
+    // Signs release builds when a keystore is provided (CI secret RELEASE_KEYSTORE_BASE64).
+    val releaseKeystore = System.getenv("RELEASE_KEYSTORE_FILE")?.let { file(it) }?.takeIf { it.exists() }
+    val releaseSigning = releaseKeystore?.let { ks ->
+        signingConfigs.create("release") {
+            storeFile = ks
+            storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: "reef"
+            keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+                ?: System.getenv("RELEASE_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
+            releaseSigning?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
 
